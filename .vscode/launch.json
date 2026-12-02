@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-MsDigitalfixKafkaAdminApplication<ms-digitalfix-kafka-admin>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.digitalfix.kafka_admin.MsDigitalfixKafkaAdminApplication",
+            "projectName": "ms-digitalfix-kafka-admin",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}
