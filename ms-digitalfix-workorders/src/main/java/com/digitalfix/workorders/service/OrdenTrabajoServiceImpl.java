@@ -5,6 +5,7 @@ import com.digitalfix.workorders.dto.OrdenTrabajoCrearDTO;
 import com.digitalfix.workorders.dto.OrdenTrabajoDTO;
 import com.digitalfix.workorders.exception.BusinessRuleException;
 import com.digitalfix.workorders.exception.ResourceNotFoundException;
+import com.digitalfix.workorders.kafka.producer.OrdenKafkaProducer;
 import com.digitalfix.workorders.model.EstadoOrden;
 import com.digitalfix.workorders.model.OrdenTrabajo;
 import com.digitalfix.workorders.rabbitmq.config.RabbitMQConfig;
@@ -34,6 +35,12 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
      */
     private final OrdenEventoProducer ordenEventoProducer;
 
+    /**
+     * Producer Kafka inyectado para publicar eventos de dominio hacia Apache Kafka
+     * (Auditoria y Reporteria) sin afectar la transaccion de base de datos.
+     */
+    private final OrdenKafkaProducer ordenKafkaProducer;
+
     @Override
     public OrdenTrabajoDTO crearOrden(OrdenTrabajoCrearDTO dto) {
         // toma los datos del dto y crea una nueva orden
@@ -46,7 +53,9 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
                 .build();
 
         OrdenTrabajo saved = ordenTrabajoRepository.save(orden);
-        return mapToDTO(saved);
+        OrdenTrabajoDTO resultado = mapToDTO(saved);
+        ordenKafkaProducer.publicarOrdenCreada(resultado);
+        return resultado;
     }
 
     @Override
@@ -85,7 +94,10 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
         // -----------------------------------------------------------------
         publicarEventosPorEstado(updated, estadoAnterior);
 
-        return mapToDTO(updated);
+        OrdenTrabajoDTO resultado = mapToDTO(updated);
+        ordenKafkaProducer.publicarCambioEstado(resultado, estadoAnterior);
+
+        return resultado;
     }
 
     /**
