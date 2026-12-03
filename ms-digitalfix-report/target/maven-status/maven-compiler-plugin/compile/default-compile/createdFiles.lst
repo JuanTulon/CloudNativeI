@@ -1,0 +1,7 @@
+com\digitalfix\report\config\KafkaConsumerConfig.class
+com\digitalfix\report\controller\ReportController.class
+com\digitalfix\report\model\ReportMetric$ReportMetricBuilder.class
+com\digitalfix\report\model\ReportMetric.class
+com\digitalfix\report\MsDigitalfixReportApplication.class
+com\digitalfix\report\consumer\ReportKafkaConsumer.class
+com\digitalfix\report\repository\ReportMetricRepository.class

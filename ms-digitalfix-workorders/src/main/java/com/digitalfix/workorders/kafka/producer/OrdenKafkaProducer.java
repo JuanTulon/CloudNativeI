@@ -10,6 +10,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -78,14 +79,44 @@ public class OrdenKafkaProducer {
     // Obtiene el usuario actual desde el contexto de seguridad de Spring Security
     // Si no hay usuario autenticado (ej: consumidor automático), devuelve "SISTEMA"
     private String obtenerActorActual() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null
-                && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken)
-                && authentication.getName() != null) {
-            return authentication.getName();
+        return resolverActor(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    static String resolverActor(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return "SISTEMA";
         }
-        return "SISTEMA";
+
+        String actor;
+        if (authentication instanceof JwtAuthenticationToken jwtAuthentication) {
+            var jwt = jwtAuthentication.getToken();
+            actor = firstNonBlank(
+                    jwt.getClaimAsString("name"),
+                    joinName(jwt.getClaimAsString("given_name"), jwt.getClaimAsString("family_name")),
+                    jwt.getClaimAsString("email"),
+                    jwt.getSubject(),
+                    authentication.getName());
+        } else {
+            actor = firstNonBlank(authentication.getName());
+        }
+        return actor != null ? actor : "SISTEMA";
+    }
+
+    private static String joinName(String givenName, String familyName) {
+        return firstNonBlank(
+                (givenName == null ? "" : givenName.trim())
+                        + (familyName == null || familyName.isBlank() ? "" : " " + familyName.trim()));
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private void enviarEvento(OrdenKafkaEventoDTO evento) {

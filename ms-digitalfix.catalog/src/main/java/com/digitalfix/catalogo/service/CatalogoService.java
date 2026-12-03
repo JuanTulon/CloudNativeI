@@ -12,4 +12,6 @@ public interface CatalogoService {
     RepuestoDTO obtenerRepuesto(Integer id);
     RepuestoDTO crearRepuesto(RepuestoCrearDTO dto);
     RepuestoDTO actualizarRepuesto(Integer id, RepuestoActualizarDTO dto);
+    RepuestoDTO descontarStock(Integer id, Integer cantidad, Long ordenId);
+    RepuestoDTO restaurarStock(Integer id, Integer cantidad, Long ordenId);
 }

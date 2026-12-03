@@ -55,7 +55,7 @@ public class RabbitAdminService {
     public List<Map<String, Object>> listarColas() {
         List<Map<String, Object>> resultado = new ArrayList<>();
         for (String queueName : knownQueues) {
-            Properties props = rabbitAdmin.getQueueProperties(queueName);
+            java.util.Properties props = rabbitAdmin.getQueueProperties(queueName);
             Map<String, Object> info = new LinkedHashMap<>();
             info.put("name", queueName);
             if (props != null) {

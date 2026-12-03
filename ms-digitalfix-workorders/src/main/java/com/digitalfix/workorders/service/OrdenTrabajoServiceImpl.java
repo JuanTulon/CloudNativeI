@@ -12,13 +12,19 @@ import com.digitalfix.workorders.rabbitmq.config.RabbitMQConfig;
 import com.digitalfix.workorders.rabbitmq.dto.OrdenEventoMensaje;
 import com.digitalfix.workorders.rabbitmq.producer.OrdenEventoProducer;
 import com.digitalfix.workorders.repository.OrdenTrabajoRepository;
+import com.digitalfix.workorders.client.CatalogoClient;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.jpa.domain.Specification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import jakarta.persistence.criteria.Predicate;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +46,8 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
      * (Auditoria y Reporteria) sin afectar la transaccion de base de datos.
      */
     private final OrdenKafkaProducer ordenKafkaProducer;
+
+    private final CatalogoClient catalogoClient;
 
     @Override
     public OrdenTrabajoDTO crearOrden(OrdenTrabajoCrearDTO dto) {
@@ -73,19 +81,75 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
     }
 
     @Override
+    public java.util.List<OrdenTrabajoDTO> obtenerTodas(
+            EstadoOrden estado,
+            LocalDateTime desde,
+            LocalDateTime hasta) {
+        Specification<OrdenTrabajo> filtros = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (estado != null) {
+                predicates.add(criteriaBuilder.equal(root.get("estado"), estado));
+            }
+            if (desde != null) {
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("fechaCreacion"), desde));
+            }
+            if (hasta != null) {
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("fechaCreacion"), hasta));
+            }
+            query.orderBy(criteriaBuilder.desc(root.get("fechaCreacion")));
+            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
+        };
+        return ordenTrabajoRepository.findAll(filtros).stream()
+                .map(this::mapToDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional
     public OrdenTrabajoDTO actualizarEstado(Integer id, ActualizarEstadoDTO dto) {
         OrdenTrabajo orden = ordenTrabajoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Orden de trabajo no encontrada"));
 
-        // verifica obligatoriamente que el estado actual de la entidad sea
-        // EstadoOrden.ASIGNADA. Si no lo es, lanza un ReglaNegocioException
+        validarTransicion(orden.getEstado(), dto.getEstado());
+
         if (dto.getEstado() == EstadoOrden.EN_EJECUCION && orden.getEstado() != EstadoOrden.ASIGNADA) {
             throw new BusinessRuleException("No se puede pasar a EN_EJECUCION sin haber sido ASIGNADA previamente");
         }
 
         EstadoOrden estadoAnterior = orden.getEstado();
+        Integer cantidadDescontada = null;
+
+        if (dto.getEstado() == EstadoOrden.ASIGNADA) {
+            if (dto.getTecnicoAsignadoId() != null && !dto.getTecnicoAsignadoId().isBlank()) {
+                orden.setTecnicoAsignadoId(dto.getTecnicoAsignadoId());
+            } else {
+                throw new BusinessRuleException("El técnico asignado es obligatorio");
+            }
+            if (orden.getRepuestoId() != null) {
+                int cantidad = dto.getRepuestoCantidad() == null ? 1 : dto.getRepuestoCantidad();
+                if (cantidad <= 0) {
+                    throw new BusinessRuleException("La cantidad del repuesto debe ser mayor que cero");
+                }
+                orden.setRepuestoCantidad(cantidad);
+                descontarRepuestoUnaVez(orden, cantidad);
+                cantidadDescontada = cantidad;
+            }
+        }
+
         orden.setEstado(dto.getEstado());
-        OrdenTrabajo updated = ordenTrabajoRepository.save(orden);
+        OrdenTrabajo updated;
+        try {
+            updated = ordenTrabajoRepository.save(orden);
+        } catch (RuntimeException ex) {
+            if (cantidadDescontada != null && Boolean.TRUE.equals(orden.getRepuestoDescontado())) {
+                catalogoClient.restaurarStock(
+                        orden.getRepuestoId(),
+                        cantidadDescontada,
+                        orden.getIdOrdenTrabajo().longValue());
+                orden.setRepuestoDescontado(false);
+            }
+            throw ex;
+        }
 
         // -----------------------------------------------------------------
         // Publicacion asincrona de eventos segun la nueva transicion de estado.
@@ -183,8 +247,45 @@ public class OrdenTrabajoServiceImpl implements OrdenTrabajoService {
                 .estado(orden.getEstado())
                 .direccion(orden.getDireccion())
                 .tecnicoAsignadoId(orden.getTecnicoAsignadoId())
+                .repuestoCantidad(orden.getRepuestoCantidad())
+                .repuestoDescontado(orden.getRepuestoDescontado())
                 .fechaCreacion(orden.getFechaCreacion())
                 .fechaActualizacion(orden.getFechaActualizacion())
                 .build();
+    }
+
+    private void validarTransicion(EstadoOrden actual, EstadoOrden nuevo) {
+        if (actual == nuevo) {
+            throw new BusinessRuleException("La orden ya se encuentra en el estado " + nuevo);
+        }
+        boolean valida = switch (actual) {
+            case CREADA -> nuevo == EstadoOrden.ASIGNADA || nuevo == EstadoOrden.CANCELADA;
+            case ASIGNADA -> nuevo == EstadoOrden.EN_DESPLAZAMIENTO
+                    || nuevo == EstadoOrden.EN_EJECUCION
+                    || nuevo == EstadoOrden.CANCELADA;
+            case EN_DESPLAZAMIENTO -> nuevo == EstadoOrden.EN_EJECUCION
+                    || nuevo == EstadoOrden.CERRADA
+                    || nuevo == EstadoOrden.CANCELADA;
+            case EN_EJECUCION -> nuevo == EstadoOrden.CERRADA || nuevo == EstadoOrden.CANCELADA;
+            case CERRADA, CANCELADA -> false;
+        };
+        if (!valida) {
+            throw new BusinessRuleException("Transición no permitida: " + actual + " -> " + nuevo);
+        }
+    }
+
+    private void descontarRepuestoUnaVez(OrdenTrabajo orden, int cantidad) {
+        if (Boolean.TRUE.equals(orden.getRepuestoDescontado())) {
+            return;
+        }
+        try {
+            catalogoClient.descontarStock(
+                    orden.getRepuestoId(),
+                    cantidad,
+                    orden.getIdOrdenTrabajo().longValue());
+            orden.setRepuestoDescontado(true);
+        } catch (Exception ex) {
+            throw new BusinessRuleException("No se pudo descontar el repuesto al asignar: " + ex.getMessage());
+        }
     }
 }

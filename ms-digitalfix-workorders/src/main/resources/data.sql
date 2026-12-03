@@ -5,3 +5,6 @@ INSERT INTO ordenes_trabajo (id, cliente_id, servicio_id, repuesto_id, estado, d
 (4, 'CLI004', 4, NULL, 'CERRADA', 'Fábrica Textil Andes, Maipú', 'TEC003', NOW(), NOW()),
 (5, 'CLI005', 5, 5, 'CANCELADA', 'Oficinas Corporativas Norte, Vitacura', NULL, NOW(), NOW())
 ON CONFLICT (id) DO NOTHING;
+
+SELECT setval(pg_get_serial_sequence('ordenes_trabajo', 'id'), COALESCE(MAX(id), 1), true)
+FROM ordenes_trabajo;

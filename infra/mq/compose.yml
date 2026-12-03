@@ -1,0 +1,36 @@
+services:
+  rabbitmq1:
+    image: rabbitmq:4.1-management
+    hostname: rabbitmq1
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_ERLANG_COOKIE: digitalfix-cookie
+      RABBITMQ_DEFAULT_USER: root
+      RABBITMQ_DEFAULT_PASS: pass123
+    networks: [digitalfix-mq]
+
+  rabbitmq2:
+    image: rabbitmq:4.1-management
+    hostname: rabbitmq2
+    depends_on: [rabbitmq1]
+    command:
+      - bash
+      - -c
+      - |
+        rabbitmq-server &
+        pid=$$!
+        sleep 12
+        rabbitmqctl await_startup
+        rabbitmqctl join_cluster rabbit@rabbitmq1 || true
+        wait $$pid
+    ports:
+      - "5673:5672"
+    environment:
+      RABBITMQ_ERLANG_COOKIE: digitalfix-cookie
+    networks: [digitalfix-mq]
+
+networks:
+  digitalfix-mq:
+    driver: bridge

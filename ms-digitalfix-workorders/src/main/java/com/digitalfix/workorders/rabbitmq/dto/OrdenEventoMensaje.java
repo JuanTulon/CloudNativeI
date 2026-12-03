@@ -6,7 +6,6 @@ import java.time.LocalDateTime;
 /**
  * Envelope comun para todos los eventos de orden de trabajo que viajan por RabbitMQ.
  *
- * Buenas practicas aplicadas:
  *  - eventId (UUID): garantiza idempotencia en el consumidor (puede ignorar duplicados).
  *  - traceId / correlationId: trazabilidad end-to-end entre microservicios.
  *  - type: permite que el mismo consumer distinga tipos de evento sin crear multiples colas.
@@ -14,10 +13,7 @@ import java.time.LocalDateTime;
  */
 public class OrdenEventoMensaje implements Serializable {
 
-    // ------------------------------------------------------------------
     // Metadatos del envelope
-    // ------------------------------------------------------------------
-
     /**
      * Tipo de evento: "NOTIFICACION_EMAIL" | "TICKET_DESPACHO" | "GENERAR_REPORTE"
      */
@@ -44,10 +40,7 @@ public class OrdenEventoMensaje implements Serializable {
      */
     private String correlationId;
 
-    // ------------------------------------------------------------------
     // Payload de la orden
-    // ------------------------------------------------------------------
-
     private Integer idOrdenTrabajo;
     private String  clienteId;
     private String  tecnicoAsignadoId;
@@ -60,15 +53,10 @@ public class OrdenEventoMensaje implements Serializable {
 
     private String  direccion;
 
-    // ------------------------------------------------------------------
     // Constructor vacio requerido por Jackson para deserializar
-    // ------------------------------------------------------------------
     public OrdenEventoMensaje() {}
 
-    // ------------------------------------------------------------------
     // Getters y Setters
-    // ------------------------------------------------------------------
-
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
 

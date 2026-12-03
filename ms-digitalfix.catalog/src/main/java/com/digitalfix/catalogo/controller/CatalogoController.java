@@ -50,4 +50,20 @@ public class CatalogoController {
     @Operation(summary = "Actualizar repuesto y stock")
     @PutMapping("/parts/{id}")
     public ResponseEntity<RepuestoDTO> actualizarRepuesto(@PathVariable Integer id, @Valid @RequestBody RepuestoActualizarDTO dto) { return ResponseEntity.ok(catalogoService.actualizarRepuesto(id, dto)); }
+
+    @PutMapping("/parts/{id}/deduct")
+    public ResponseEntity<RepuestoDTO> descontarStock(
+            @PathVariable Integer id,
+            @RequestParam Integer quantity,
+            @RequestParam(required = false) Long orderId) {
+        return ResponseEntity.ok(catalogoService.descontarStock(id, quantity, orderId));
+    }
+
+    @PutMapping("/parts/{id}/restore")
+    public ResponseEntity<RepuestoDTO> restaurarStock(
+            @PathVariable Integer id,
+            @RequestParam Integer quantity,
+            @RequestParam(required = false) Long orderId) {
+        return ResponseEntity.ok(catalogoService.restaurarStock(id, quantity, orderId));
+    }
 }

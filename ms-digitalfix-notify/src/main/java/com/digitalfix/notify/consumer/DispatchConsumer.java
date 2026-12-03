@@ -27,6 +27,11 @@ import java.io.IOException;
 public class DispatchConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(DispatchConsumer.class);
+    private final EventIdempotencyStore idempotencyStore;
+
+    public DispatchConsumer(EventIdempotencyStore idempotencyStore) {
+        this.idempotencyStore = idempotencyStore;
+    }
 
     /**
      * Recibe eventos TICKET_DESPACHO desde q.cmd.dispatch.
@@ -39,6 +44,10 @@ public class DispatchConsumer {
                                 Channel channel,
                                 @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws IOException {
         try {
+            if (idempotencyStore.alreadyProcessed(evento.getEventId())) {
+                channel.basicAck(tag, false);
+                return;
+            }
             log.info("[DISPATCH-CONSUMER] Procesando ticket → tecnico={} | orden={} | direccion={}",
                     evento.getTecnicoAsignadoId(),
                     evento.getIdOrdenTrabajo(),
@@ -58,6 +67,7 @@ public class DispatchConsumer {
 
             // ACK: mensaje procesado exitosamente
             channel.basicAck(tag, false);
+            idempotencyStore.markProcessed(evento.getEventId());
 
             log.info("[DISPATCH-CONSUMER] ✅ Ticket generado | eventId={} | correlationId={}",
                     evento.getEventId(), evento.getCorrelationId());

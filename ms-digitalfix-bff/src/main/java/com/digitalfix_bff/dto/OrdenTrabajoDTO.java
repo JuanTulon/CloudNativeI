@@ -9,6 +9,8 @@ public record OrdenTrabajoDTO(
         EstadoOrden estado,
         String direccion,
         String tecnicoAsignadoId,
+        Integer repuestoCantidad,
+        Boolean repuestoDescontado,
         LocalDateTime fechaCreacion,
         LocalDateTime fechaActualizacion
 ) {}

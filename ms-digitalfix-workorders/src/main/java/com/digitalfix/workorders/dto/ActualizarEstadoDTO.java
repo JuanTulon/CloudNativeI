@@ -20,4 +20,10 @@ public class ActualizarEstadoDTO {
     @NotNull(message = "El estado es obligatorio")
     @Schema(description = "Nuevo estado de la orden", example = "EN_EJECUCION")
     private EstadoOrden estado;
+
+    @Schema(description = "ID del técnico asignado", example = "TEC-99")
+    private String tecnicoAsignadoId;
+
+    @Schema(description = "Cantidad del repuesto a descontar", example = "1")
+    private Integer repuestoCantidad;
 }

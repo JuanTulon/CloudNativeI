@@ -26,12 +26,21 @@ import java.io.IOException;
 public class EmailNotifyConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(EmailNotifyConsumer.class);
+    private final EventIdempotencyStore idempotencyStore;
+
+    public EmailNotifyConsumer(EventIdempotencyStore idempotencyStore) {
+        this.idempotencyStore = idempotencyStore;
+    }
 
     @RabbitListener(queues = RabbitMQConfig.Q_EMAIL)
     public void recibirEmail(OrdenEventoMensaje evento,
                              Channel channel,
                              @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws IOException {
         try {
+            if (idempotencyStore.alreadyProcessed(evento.getEventId())) {
+                channel.basicAck(tag, false);
+                return;
+            }
             log.info("[EMAIL-CONSUMER] Procesando evento → type={} | orden={} | cliente={} | estado={} → {}",
                     evento.getType(),
                     evento.getIdOrdenTrabajo(),
@@ -64,6 +73,7 @@ public class EmailNotifyConsumer {
             // ACK: confirma que el mensaje fue procesado correctamente
             // El broker lo elimina de la cola principal
             channel.basicAck(tag, false);
+            idempotencyStore.markProcessed(evento.getEventId());
 
             log.info("[EMAIL-CONSUMER] ✅ Notificacion enviada | eventId={} | correlationId={}",
                     evento.getEventId(), evento.getCorrelationId());

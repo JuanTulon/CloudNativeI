@@ -161,10 +161,7 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(qReportDlq).to(cmdDeadDlxExchange).with("report.dlq");
     }
 
-    // ===================================================================
     // CONVERTER JSON
-    // ===================================================================
-
     /**
      * Serializa los mensajes a JSON en vez de binario Java.
      * Sin esto el mensaje es ilegible en la Management UI de RabbitMQ

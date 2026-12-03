@@ -1,0 +1,7 @@
+com\digitalfix\audit\config\KafkaConsumerConfig.class
+com\digitalfix\audit\consumer\AuditKafkaConsumer.class
+com\digitalfix\audit\repository\AuditEventRepository.class
+com\digitalfix\audit\model\AuditEvent$AuditEventBuilder.class
+com\digitalfix\audit\controller\AuditController.class
+com\digitalfix\audit\model\AuditEvent.class
+com\digitalfix\audit\MsDigitalfixAuditApplication.class

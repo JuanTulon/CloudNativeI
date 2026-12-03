@@ -42,6 +42,13 @@ public class OrdenTrabajo {
     @Column(name = "tecnico_asignado_id")
     private String tecnicoAsignadoId;
 
+    @Column(name = "repuesto_cantidad")
+    private Integer repuestoCantidad;
+
+    @Column(name = "repuesto_descontado", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean repuestoDescontado = false;
+
     @CreationTimestamp
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion;

@@ -6,6 +6,9 @@ INSERT INTO repuestos (id, codigo, nombre, descripcion, stock, precio, activo) V
 (5, 'REP005', 'Tubo Conduit PVC 20mm', 'Tubo rígido para canalización eléctrica (3 metros)', 100, 3500, true)
 ON CONFLICT (id) DO NOTHING;
 
+SELECT setval(pg_get_serial_sequence('repuestos', 'id'), COALESCE(MAX(id), 1), true)
+FROM repuestos;
+
 INSERT INTO servicios (id, nombre, descripcion, tarifa, activo) VALUES
 (1, 'Mantención Preventiva de Tablero', 'Revisión y reapriete de conexiones en tablero eléctrico principal', 150000, true),
 (2, 'Diagnóstico de Cortocircuito', 'Inspección de fallas y fugas eléctricas en instalaciones', 70000, true),
@@ -13,3 +16,6 @@ INSERT INTO servicios (id, nombre, descripcion, tarifa, activo) VALUES
 (4, 'Certificación TE1 SEC', 'Inspección técnica y declaración de instalación eléctrica', 350000, true),
 (5, 'Cambio de Luminarias LED', 'Reemplazo de focos tradicionales por iluminación LED industrial/comercial', 80000, true)
 ON CONFLICT (id) DO NOTHING;
+
+SELECT setval(pg_get_serial_sequence('servicios', 'id'), COALESCE(MAX(id), 1), true)
+FROM servicios;

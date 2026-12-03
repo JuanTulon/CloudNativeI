@@ -18,6 +18,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.digitalfix.workorders.exception.ErrorApi;
+import com.digitalfix.workorders.model.EstadoOrden;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/workorders")
@@ -82,8 +85,11 @@ public class OrdenTrabajoController {
 
     @Operation(summary = "Obtener todas las órdenes", description = "Retorna una lista de todas las órdenes de trabajo.")
     @GetMapping
-    public ResponseEntity<java.util.List<OrdenTrabajoDTO>> obtenerTodas() {
-        return ResponseEntity.ok(ordenTrabajoService.obtenerTodas());
+    public ResponseEntity<java.util.List<OrdenTrabajoDTO>> obtenerTodas(
+            @RequestParam(required = false) EstadoOrden status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to) {
+        return ResponseEntity.ok(ordenTrabajoService.obtenerTodas(status, from, to));
     }
 
     @Operation(summary = "Actualizar estado de la orden", description = "Cambia el estado de una orden. Regla: no se puede pasar a EN_EJECUCION sin antes estar ASIGNADA.")

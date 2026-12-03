@@ -33,6 +33,10 @@ public class OrdenTrabajoDTO {
     private String direccion;
     @Schema(description = "ID del técnico asignado", example = "TEC-99")
     private String tecnicoAsignadoId;
+    @Schema(description = "Cantidad de repuesto asignada", example = "1")
+    private Integer repuestoCantidad;
+    @Schema(description = "Indica si el repuesto ya fue descontado")
+    private Boolean repuestoDescontado;
     @Schema(description = "Fecha y hora de creación de la orden")
     private LocalDateTime fechaCreacion;
     @Schema(description = "Fecha y hora de la última actualización")

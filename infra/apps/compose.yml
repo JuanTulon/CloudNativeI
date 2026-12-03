@@ -1,0 +1,58 @@
+services:
+  workorders:
+    build: ../../ms-digitalfix-workorders
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/workorders_db
+      SPRING_RABBITMQ_HOST: host.docker.internal
+      KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094
+      CATALOG_URL: http://catalog:8082/api/catalog
+
+  catalog:
+    build: ../../ms-digitalfix.catalog
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/catalog_db
+
+  notify:
+    build: ../../ms-digitalfix-notify
+    ports: ["8084:8084"]
+    environment:
+      SPRING_RABBITMQ_HOST: host.docker.internal
+
+  rabbitmq-admin:
+    build: ../../ms-digitalfix-rabbitmq-admin
+    ports: ["8086:8086"]
+    environment:
+      SPRING_RABBITMQ_HOST: host.docker.internal
+
+  kafka-admin:
+    build: ../../ms-digitalfix-kafka-admin
+    ports: ["8085:8085"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094
+
+  audit:
+    build: ../../ms-digitalfix-audit
+    ports: ["8087:8087"]
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/audit_db
+      KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094
+
+  report:
+    build: ../../ms-digitalfix-report
+    ports: ["8088:8088"]
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/report_db
+      KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094
+
+  bff:
+    build: ../../ms-digitalfix-bff
+    ports: ["8080:8080"]
+    environment:
+      WORKORDERS_URL: http://workorders:8081/api/workorders
+      CATALOG_URL: http://catalog:8082/api/catalog
+      RABBIT_ADMIN_URL: http://rabbitmq-admin:8086
+      AUDIT_URL: http://audit:8087
+      REPORT_URL: http://report:8088
+      KAFKA_ADMIN_URL: http://kafka-admin:8085

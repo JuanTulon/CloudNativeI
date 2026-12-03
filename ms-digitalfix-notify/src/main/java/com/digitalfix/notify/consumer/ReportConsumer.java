@@ -32,12 +32,21 @@ import java.io.IOException;
 public class ReportConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(ReportConsumer.class);
+    private final EventIdempotencyStore idempotencyStore;
+
+    public ReportConsumer(EventIdempotencyStore idempotencyStore) {
+        this.idempotencyStore = idempotencyStore;
+    }
 
     @RabbitListener(queues = RabbitMQConfig.Q_REPORT)
     public void recibirReporte(OrdenEventoMensaje evento,
                                Channel channel,
                                @Header(AmqpHeaders.DELIVERY_TAG) long tag) throws IOException {
         try {
+            if (idempotencyStore.alreadyProcessed(evento.getEventId())) {
+                channel.basicAck(tag, false);
+                return;
+            }
             log.info("[REPORT-CONSUMER] Iniciando generacion de informe → orden={} | tecnico={} | estado={} → {}",
                     evento.getIdOrdenTrabajo(),
                     evento.getTecnicoAsignadoId(),
@@ -59,6 +68,7 @@ public class ReportConsumer {
 
             // ACK: mensaje procesado exitosamente, el broker lo elimina de q.cmd.report
             channel.basicAck(tag, false);
+            idempotencyStore.markProcessed(evento.getEventId());
 
             log.info("[REPORT-CONSUMER] ✅ Informe generado y archivado | eventId={} | correlationId={}",
                     evento.getEventId(), evento.getCorrelationId());
